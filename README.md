@@ -4,6 +4,10 @@ Beat-driven visuals for a Windows XP machine on the TV behind the DJ, made for a
 party: windows that bounce, dialogs that complain about the bass, Media Player-like scenes.
 Guests scan a QR code on the screen and ask for more; a language model draws what they ask for.
 
+![Six screenshots from Windows XP: windows as an equaliser, the desktop in pieces, a brick maze, plasma, fake system windows and pipes, with the QR code window dancing or peeking in](docs/screenshots.jpg)
+
+Real screenshots from the XP machine; only the QR codes were replaced, they lead here.
+
 ```
 line in -> ears.exe on the laptop -> show.exe in an XP virtual machine -> TV
 phone -> web/app.py (public server) -> link/server.py (home) -> show.exe
@@ -54,6 +58,7 @@ Form -> `web/app.py` -> a model behind an OpenAI-compatible API writes a Lua scr
 fails -> `link/server.py` fetches it -> `src/guest.c` in XP shows it.
 
 - 22 places. Each guest visual takes a built-in's place for 45 minutes; the 23rd pushes out the oldest guest visual.
+- The QR code window dances: it hops on the kick, goes for walks, hides on the right for about a third of the time and peeks in. Its upper two squares are eyes. Every five minutes it comes to the middle for 15 s. Effects that copy the desktop leave it out.
 - Everything waits from 23:55 to 00:05 on New Year's Eve, and the form closes after the party. Both are settings at the top of `web/app.py`.
 - The sandbox is `src/script.c`: no files, network or loading of code; memory, instructions and pixels per frame are capped. Run the container without privileges anyway.
 - Nothing filters what guests write. The host's dashboard can remove it and block phones.
@@ -65,7 +70,7 @@ fails -> `link/server.py` fetches it -> `src/guest.c` in XP shows it.
 
 `show.exe NAME` runs one visual. `test/Dockerfile` (image `xp-party-wine`) is an XP stand-in for `test/all.sh`,
 `test/link.sh`, `test/guest.sh` and, inside the container, `test/{launcher,soak,setup,bench}.sh`.
-`test/rules.py` checks the site's rules with a fake model, `test/web.sh` the live site; that one sends real requests.
+`test/qr.sh` films the QR code window and counts the frames a scanner can read. `test/rules.py` checks the site's rules with a fake model, `test/web.sh` the live site; that one sends real requests.
 
 ## Others' work
 

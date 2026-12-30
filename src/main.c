@@ -72,6 +72,7 @@ static void limit(float dt){     /* no strobing: brightness may rise by 60 a sec
     float m=meanlum(&cv),mx; room+=60*dt; if(room>24) room=24; mx=lum+room; if(m>lum) room-=(m<mx?m:mx)-lum; int i,n=cv.w*cv.h,a; if(m<=mx||m<1){ lum=m; return; } a=(int)(256*mx/m); lum=mx;
     for(i=0;i<n;i++){ uint32_t p=cv.px[i]; cv.px[i]=((((p&0xff00ff)*a)>>8)&0xff00ff)|((((p&0xff00)*a)>>8)&0xff00); } }
 static void canvases(int d){ divi=d; cv_free(&cv); cv_free(&desk); cv_make(&cv,SW/d,SH/d); cv_make(&desk,SW/d,SH/d); logf_("canvas %dx%d",cv.w,cv.h); }
+/* without CAPTUREBLT, so the QR code and the pop-ups stay out of the picture */
 static void grab(void){ HDC s=GetDC(NULL); SetStretchBltMode(desk.dc,HALFTONE); StretchBlt(desk.dc,0,0,desk.w,desk.h,s,0,0,SW,SH,SRCCOPY); ReleaseDC(NULL,s); GdiFlush(); { int i; for(i=0;i<desk.w*desk.h;i++) desk.px[i]&=0xffffff; } lum=meanlum(&desk); }
 static uint32_t *keep; /* scenes that feed back must not see the dimmed copy */
 static void present(const Scene *s,float dt){ HDC dc=GetDC(full); int n=cv.w*cv.h; GdiFlush(); memcpy(keep,cv.px,n*4); limit(dt); SetStretchBltMode(dc,COLORONCOLOR);
@@ -126,7 +127,7 @@ static LRESULT CALLBACK mproc(HWND h,UINT m,WPARAM a,LPARAM l){
 }
 static void shot(void){ /* the launcher or an ssh session asks by creating shot.req */
     HDC s; Cv c; BITMAPFILEHEADER f; BITMAPINFOHEADER b; FILE *o; int y; static uint8_t row[4096*3+4]; memset(&c,0,sizeof c); DeleteFileA(path("shot.req")); if(SW>4096||!cv_make(&c,SW,SH)) return;
-    s=GetDC(NULL); BitBlt(c.dc,0,0,SW,SH,s,0,0,SRCCOPY); ReleaseDC(NULL,s); GdiFlush(); memset(&f,0,sizeof f); memset(&b,0,sizeof b); y=(SW*3+3)&~3; f.bfType=0x4D42; f.bfOffBits=54; f.bfSize=54+y*SH; b.biSize=40;b.biWidth=SW;b.biHeight=SH;b.biPlanes=1;b.biBitCount=24;
+    s=GetDC(NULL); BitBlt(c.dc,0,0,SW,SH,s,0,0,SRCCOPY|CAPTUREBLT); ReleaseDC(NULL,s); GdiFlush(); memset(&f,0,sizeof f); memset(&b,0,sizeof b); y=(SW*3+3)&~3; f.bfType=0x4D42; f.bfOffBits=54; f.bfSize=54+y*SH; b.biSize=40;b.biWidth=SW;b.biHeight=SH;b.biPlanes=1;b.biBitCount=24;
     if((o=fopen(path("shot.tmp"),"wb"))){ int i,x; fwrite(&f,14,1,o); fwrite(&b,40,1,o); for(i=SH-1;i>=0;i--){ for(x=0;x<SW;x++){ uint32_t p=c.px[i*SW+x]; row[x*3]=p&255;row[x*3+1]=p>>8&255;row[x*3+2]=p>>16&255; } fwrite(row,y,1,o); } fclose(o); DeleteFileA(path("shot.bmp")); MoveFileA(path("shot.tmp"),path("shot.bmp")); } cv_free(&c); }
 
 int WINAPI WinMain(HINSTANCE hi,HINSTANCE p,LPSTR cmd,int sc){

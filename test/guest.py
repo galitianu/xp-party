@@ -2,7 +2,8 @@
 import json, os, sys, threading, time, subprocess
 from http.server import BaseHTTPRequestHandler, HTTPServer
 rd = lambda n: open(f"/w/test/lua/{n}.lua").read(); t0 = time.time(); seen = {"bad": set(), "now": [], "shown": 0}
-Q = ["".join("1" if (x * y + x) % 3 == 0 or (x < 7 and y < 7) else "0" for x in range(29)) for y in range(29)]
+# a real code, for this repository's address
+Q = [f"{int(r, 16):029b}" for r in "1fc2ae7f 1051aa41 174e005d 1747b45d 1757625d 104faf41 1fd5557f a8a00 15404912 e351149 10e584d7 172d32 10f919cb 4a499c9 e58545b 91dedca a524b6b 39350cd 12c288b3 c883bfa 16653bf0 1b8f17 1fc2535b 104eed18 175b4df3 17445137 1752da39 10436f92 1fd5ebb3".split()]
 def now_():
     t = time.time() - t0 - float(os.environ.get("LATE", 0)); v = []; m = []
     if t > 8: v += [(1, "Lava lamp", "Ana Ș.", "good")]; m += [(2, "Mihai 🎉", "Bună! La mulți ani, ăâîșț 🎆"), (3, "", "Who took my jacket?")]
