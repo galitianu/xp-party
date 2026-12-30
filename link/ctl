@@ -1,0 +1,12 @@
+#!/bin/bash
+# ctl log | shot FILE.png | stop | go | restart | next | tap | auto | lock | midnight | hide | release
+cd "$(dirname "$0")/.."; [ -f local.env ] && . ./local.env; R=${ROOT:-live}
+say(){ echo "$(date +%s%N | cut -c5-13 | sed 's/^0*//') $1" > "$R/want.part"; mv "$R/want.part" "$R/want"; }
+case $1 in
+log) echo "last seen: $(awk -v n=$(date +%s) '{printf "%d s ago, %s",n-$1,$2}' $R/seen 2>/dev/null || echo never)"; cat $R/report.txt;;
+shot) rm -f $R/shot.bmp; say shot; for i in $(seq 150); do [ -f $R/shot.bmp ] && { ffmpeg -v error -y -i $R/shot.bmp "$2"; exit; }; sleep 0.1; done; echo "no screenshot came"; exit 1;;
+lock) say "key 1";; midnight) say "key 2";; tap) say "key 3";; auto) say "key 4";; next) say "key 5";; hide) say "key 6";;
+stop|go|restart) say $1;;
+release) make -s && rm -rf build/zip && mkdir -p build/zip/xp-party $R && cp build/show.exe build/launcher.exe pack/* build/zip/xp-party && sed -i "s/^host=.*/host=${LINK_HOST:?set it in local.env}/" build/zip/xp-party/show.ini && (cd build/zip && python3 -m zipfile -c ../xp-party.zip xp-party) && cp build/xp-party.zip $R/ && cp build/show.exe $R/show.part && mv $R/show.part $R/show.exe && echo "released $(crc32 $R/show.exe 2>/dev/null)";;
+*) sed -n 2p "$0"; exit 1;;
+esac

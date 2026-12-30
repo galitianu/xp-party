@@ -1,0 +1,6 @@
+#!/bin/bash
+# Build on the server (it may be another architecture) and put it live; settings in local.env.
+# State survives; guests notice nothing but a second's pause.
+set -e; cd "$(dirname "$0")/.."; . ./local.env; python3 web/pages.py; python3 -m py_compile web/app.py; rm -rf web/__pycache__
+rsync -a --delete -R .dockerignore web src third "$DEPLOY_HOST:xp-party-src/"
+ssh "$DEPLOY_HOST" "cd ~/xp-party-src && nice docker build -q -f web/Dockerfile -t $IMAGE . >/dev/null && ($DEPLOY_CMD) 2>&1 | tail -5"' && for i in $(seq 30); do curl -fs http://127.0.0.1:8096/healthz && echo " serving" && exit; sleep 0.5; done; echo "does not answer"; exit 1'

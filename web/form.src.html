@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Party Requests</title><style>/*CSS*/</style>
+<div class="win"><div class="bar">/*FLAG*/<span>Party Requests</span><i aria-hidden="true">_</i><i class="x" id="x" role="button" aria-label="Close">×</i></div><div class="in">
+<div class="tabs" role="tablist"><button role="tab" id="tv" class="on">New visual</button><button role="tab" id="tm">Message</button></div>
+<form class="pane" id="f"><label for="text" id="lab"></label><textarea id="text" rows="3" enterkeyhint="send"></textarea><div class="hint"><span id="hint"></span><span id="cnt"></span></div>
+<label for="name">Your name (optional)</label><input type="text" id="name" maxlength="24" autocomplete="nickname" style="margin-bottom:12px">
+<div class="row"><button type="button" class="btn" id="idea">Give me an idea</button><button class="btn go" id="go">Send</button></div></form>
+<fieldset><legend>My requests</legend><div id="list">Nothing yet.</div></fieldset></div></div>
+<div class="task"><div class="start">/*FLAG*/start</div><div class="sp" id="st"></div><div class="clk" id="clk"></div></div>
+<dialog id="d"><div class="win"><div class="bar"><span id="dt">Party Requests</span></div><div class="in"><div class="msg"><div class="ic" id="di">×</div><div id="dm"></div></div><div class="row" style="justify-content:center"><button class="btn go" id="dk">OK</button></div></div></div></dialog>
+<script>
+const $=i=>document.getElementById(i),K={v:{lab:"What should the TV show?",hint:"It dances to the music. Takes about a minute.",max:200,ph:"a lava lamp that bubbles with the bass"},m:{lab:"What should pop up on the TV?",hint:"Everybody will see it.",max:140,ph:"Happy birthday Maria!"}};
+const ideas={v:["a cat DJ with sunglasses","sheep jumping over a disco ball","a UFO stealing the dancefloor","dancing skeletons","a city at night with windows blinking to the beat","jellyfish in neon colours","a rocket launching at every drop","pizza slices orbiting a planet","a robot doing the worm","fireworks over the mountains","an angry printer","a snake game that plays itself"],m:["Who took my jacket?","DJ, louder please","This computer is older than some of you","The kitchen is out of ice","Everybody jump at the next drop"]};
+let kind="v",wait={v:0,m:0},texts={v:"",m:""},timer,last=0;
+try{$("name").value=localStorage.name||""}catch(e){}
+function say(m,ok){$("dm").textContent=m;$("di").textContent=ok?"i":"×";$("di").className="ic"+(ok?" i":"");$("dt").textContent=ok?"Party Requests":"Error";$("d").showModal()}
+$("dk").onclick=()=>$("d").close();$("x").onclick=()=>say("Access denied. Nobody leaves this party early.");
+function tab(k){texts[kind]=$("text").value;kind=k;$("tv").className=k=="v"?"on":"";$("tm").className=k=="m"?"on":"";$("lab").textContent=K[k].lab;$("hint").textContent=K[k].hint;$("text").maxLength=K[k].max;$("text").placeholder=K[k].ph;$("text").value=texts[k];cnt()}
+function cnt(){$("cnt").textContent=$("text").value.length+"/"+K[kind].max;const w=Math.ceil(wait[kind]-(Date.now()-last)/1000);$("go").disabled=w>0;$("go").textContent=w>0?"Send ("+(w>59?Math.floor(w/60)+":"+String(w%60).padStart(2,"0"):w)+")":"Send"}
+$("tv").onclick=()=>tab("v");$("tm").onclick=()=>tab("m");$("text").oninput=cnt;$("idea").onclick=()=>{const a=ideas[kind];let i;do i=a[Math.random()*a.length|0];while(i==$("text").value);$("text").value=i;cnt()};
+$("text").onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();$("f").requestSubmit()}};
+$("f").onsubmit=async e=>{e.preventDefault();if($("go").disabled)return;$("go").disabled=true;try{localStorage.name=$("name").value}catch(e){}
+ try{const r=await fetch("/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,text:$("text").value,name:$("name").value})}),j=await r.json();if(!r.ok)say(j.error);else{$("text").value="";document.activeElement.blur()}}catch(e){say("No connection. Try again.")}
+ await load();cnt()};
+const mins=s=>s>90?Math.round(s/60)+" min":"about a minute",LB={writing:"Drawing it...",fixing:"Fixing a bug in it...",stepup:"Asking a better artist...",gone:"Finished. Thank you!",pushed:"Made room for newer requests",removed:"Removed by the host",failed:"That one didn't work. You can send another now.",shown:"Shown on the TV"};
+function label(q,s){if(q.state=="queued")return q.ahead?"Waiting, "+q.ahead+" ahead of you":"Waiting";if(q.state=="held")return s.held?"Ready. It appears after midnight.":"Ready";if(q.state=="live")return q.kind=="m"?"On its way to the TV":q.playing?"On the TV now!":"In the circle for "+mins(q.left);return LB[q.state]}
+function draw(s){wait=s.wait;last=Date.now();$("st").textContent=s.closed?"The party is over":!s.tv?"The TV is taking a break":s.circle?s.circle+(s.circle==1?" guest visual":" guest visuals")+" in the circle":"Be the first to change the TV";
+ const L=$("list");L.replaceChildren();if(!s.reqs.length)L.textContent="Nothing yet.";for(const q of s.reqs){const i=document.createElement("div"),b=document.createElement("div"),m=document.createElement("small");i.className="it";b.className="b";let p;if(q.pic){p=new Image;p.src="/p/"+q.id+".webp";p.alt=""}else{p=document.createElement("div");p.className="ph";p.textContent=q.kind=="m"?"✉":"♪"}b.append(q.text);m.textContent=label(q,s);if(q.playing)m.className="on-tv";b.append(m);
+ if(["queued","writing","fixing","stepup"].includes(q.state)){const g=document.createElement("div");g.className="prog";g.append(document.createElement("b"));b.append(g)}i.append(p,b);L.append(i)}
+ return s.reqs.some(q=>["queued","writing","fixing","stepup","held","live"].includes(q.state))}
+let sig="";async function load(){clearTimeout(timer);let busy=false;try{const r=await fetch("/mine");if(r.status==403)return location.reload();const s=await r.json(),g=JSON.stringify([s.reqs.map(q=>[q.id,q.state,q.playing,q.ahead,Math.round((q.left||0)/60)]),s.tv,s.circle,s.held]);busy=s.reqs.some(q=>["queued","writing","fixing","stepup","held","live"].includes(q.state));if(g!=sig){sig=g;draw(s)}else{wait=s.wait;last=Date.now()}}catch(e){}timer=setTimeout(load,document.hidden?30000:busy?3000:12000)}
+document.onvisibilitychange=()=>{if(!document.hidden)load()};
+setInterval(()=>{cnt();$("clk").textContent=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})},1000);tab("v");load();
+</script></html>

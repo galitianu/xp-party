@@ -1,0 +1,7 @@
+build/
+live/
+__pycache__/
+*.env
+*.exe
+*.dll
+*.zip
