@@ -94,7 +94,8 @@ static void next(void){ static int turn; if(only>=0){ if(only<nacts) act_on(only
     { int all=nacts+nscenes,g=guest_count(),i,k,n=0,c[64];
       if(g&&guest_new()&&guest_start(1)){ scene_on(&guest_scene,64); return; }
       if(!g){ if(turn++&1) i=nacts+draw_bag(1,nscenes); else i=draw_bag(0,nacts); }
-      else { int b=all-g; if(b<0) b=0; if(irnd(b+g)>=b&&!(g==1&&cur==&guest_scene)&&guest_start(0)){ scene_on(&guest_scene,48); return; }
+      else { int b=all-(g*all+21)/22; if(b<0) b=0;   /* 22 guests fill it, whatever the number of built-ins */
+        if(irnd(b+g)>=b&&!(g==1&&cur==&guest_scene)&&guest_start(0)){ scene_on(&guest_scene,48); return; }
         if(b<1){ if(guest_start(0)){ scene_on(&guest_scene,48); return; } b=1; }
         for(k=0;k<b;k++) c[n++]=order_[k];
         for(i=1;i<n;i++) for(k=i;k>0&&seen_[c[k]]<seen_[c[k-1]];k--){ int t=c[k];c[k]=c[k-1];c[k-1]=t; }   /* longest unseen first */

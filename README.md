@@ -27,6 +27,10 @@ phone -> web/app.py (public server) -> link/server.py (home) -> show.exe
 | F11 | listening test: play the incoming sound, 2 minutes at most |
 | Ctrl+Alt+Q | quit, launcher included |
 
+Two of the scenes are little first-person rides in `src/walk.c`: `night`, a walk through a dark party
+hall where a robot mascot gets closer at every blackout, and `dropper`, a fall down a block shaft that
+passes each gap on a kick. `test/film.sh NAME...` films scenes at 1080p.
+
 ## Settings
 
 Copy `local.env.example` to `local.env` and `link/party.env.example` to `link/party.env`. Git ignores both.

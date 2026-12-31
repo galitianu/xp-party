@@ -350,5 +350,6 @@ const Scene scenes[]={
     {"flying",fly_init,fly_draw,NULL,32},{"bliss",s_init,bliss_draw,NULL,32},{"plasma",s_init,plasma_draw,NULL,32},
     {"melt",melt_init,melt_draw,NULL,32},{"rotozoom",s_init,roto_draw,NULL,32},{"rain",rain_init,rain_draw,NULL,48},
     {"tiles",s_init,tiles_draw,NULL,32},{"logo",bounce_init,bounce_draw,bounce_over,32},{"bsod",bsod_init,bsod_draw,bsod_over,12},
+    {"night",night_init,night_draw,NULL,64},{"dropper",drop_init,drop_draw,NULL,64},
 };
 const int nscenes=sizeof scenes/sizeof *scenes;
