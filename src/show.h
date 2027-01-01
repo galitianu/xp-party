@@ -20,7 +20,7 @@ typedef struct {
     int beats;
 } Scene;
 extern const Scene scenes[]; extern const int nscenes;
-void night_init(Cv*); void night_draw(Cv*,float dt); void drop_init(Cv*); void drop_draw(Cv*,float dt);   /* walk.c */
+void night_init(Cv*); void night_draw(Cv*,float dt); void drop_init(Cv*); void drop_draw(Cv*,float dt); void guests_init(Cv*); void guests_draw(Cv*,float dt);   /* walk.c */
 extern Cv desk;                         /* the desktop as it looked when the scene began */
 extern HICON icons[]; extern int nicons;
 void gfx_init(void);

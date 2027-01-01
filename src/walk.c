@@ -1,5 +1,5 @@
-/* First-person rides, drawn small and blown up so the pixels show: the night shift
- * and the dropper. Everything follows the beats since the scene began. */
+/* First-person rides, drawn small and blown up so the pixels show: the night shift,
+ * the dropper and the guest list. Everything follows the beats since the scene began. */
 #include "show.h"
 #include <math.h>
 #include <stdlib.h>
@@ -31,7 +31,7 @@ static void show(Cv *c){ int x,y,w=c->w; for(y=0;y<c->h;y++){ uint32_t *o=c->px+
 
 /* ---- 3x5 letters ---- */
 static void letters(int x,int y,int z,uint32_t col,const char *s,int mid){ static const char ch[]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ%:!.-?'"; static const uint16_t gl[]={
-        075557,026227,071747,071317,055711,074717,074757,071122,075757,075717,025755,065656,034443,065556,074647,074644,034553,055755,072227,011152,055655,044447,057755,065555,025552,065644,025563,065655,034216,072222,055557,055552,055775,055255,055222,071247,051245,002020,022202,000002,000700,061202,022000};
+        075557,026227,071747,071317,055711,074717,074757,071122,075757,075717,025755,065656,034443,065556,074647,074644,034553,055755,072227,011152,055655,044447,077555,065555,025552,065644,025563,065655,034216,072222,055557,055552,055577,055255,055222,071247,051245,002020,022202,000002,000700,061202,022000};
     int n=(int)strlen(s),i,r,k,a,b; if(mid) x-=(n*4-1)*z/2; for(;*s;s++,x+=4*z){ const char *p=*s==' '?NULL:strchr(ch,*s); if(!p) continue; i=gl[p-ch];
         for(r=0;r<5;r++) for(k=0;k<3;k++) if(i>>((4-r)*3+2-k)&1) for(b=0;b<z;b++) for(a=0;a<z;a++){ int X=x+k*z+a,Y=y+r*z+b; if(X>=0&&Y>=0&&X<LW&&Y<LH) lo[Y*LW+X]=col; } } }
 static void text(int x,int y,int z,uint32_t col,const char *s,int mid){ int o=(z+1)/2; letters(x+o,y+o,z,0,s,mid); letters(x,y,z,col,s,mid); }
@@ -47,7 +47,7 @@ static void walk(float dt,float speed){ float d=ga-pa,l,s; if(fabsf(d)>0.02f){ s
     { static const int go[3][4]={{0,1,3,2},{1,0,3,2},{3,0,1,2}}; int k,t=pd,o=irnd(3),X=(int)gx,Y=(int)gy; px=gx; py=gy; for(k=0;k<4;k++){ t=(pd+go[o][k])&3; if(!gm[Y+DY[t]][X+DX[t]]) break; } k=(t-pd)&3; ga+=k==1?PI/2:k==3?-PI/2:k==2?PI:0; pd=t; gx=X+DX[t]+0.5f; gy=Y+DY[t]+0.5f; } }
 /* colours one point: of a wall (kind, cell, u, v down) or of the floor and ceiling (kind 0 and -1) */
 typedef uint32_t (*Skin)(int kind,int cx,int cy,float u,float v,float dist,int side);
-static uint8_t cone[320*240]; static float torch;   /* the torch's beam on the screen, and how bright it is */
+static uint8_t cone[320*240]; static float torch;   /* the torch's beam on the screen, and how bright it is; below 0 the room is lit */
 static void world(Skin skin,float bob,float fogk){ float fx=cosf(pa),fy=sinf(pa),hor=LH*0.5f+bob; int x,y; for(x=0;x<LW;x++){
         float k=(2.0f*x/LW-1)*0.62f*LW/LH,rx=fx-fy*k,ry=fy+fx*k,ax,ay,sx,sy,d,u; int ix=(int)px,iy=(int)py,qx=rx<0?-1:1,qy=ry<0?-1:1,side=0,n=0,kind,y0,y1; float top,hh;
         if(fabsf(rx)<1e-5f) rx=1e-5f; if(fabsf(ry)<1e-5f) ry=1e-5f; ax=fabsf(1/rx); ay=fabsf(1/ry); sx=(qx<0?px-ix:ix+1-px)*ax; sy=(qy<0?py-iy:iy+1-py)*ay;
@@ -56,11 +56,11 @@ static void world(Skin skin,float bob,float fogk){ float fx=cosf(pa),fy=sinf(pa)
         hh=LH/d; top=hor-hh/2; y0=ci((int)top,0,LH); y1=ci((int)(top+hh),0,LH);
         for(y=0;y<LH;y++){ uint32_t c; float r,f; if(y>=y0&&y<y1){ r=d; c=skin(kind,ix,iy,u,cf((y-top)/hh,0,0.9999f),d,side); }
             else { float p=y+0.5f-hor; if(fabsf(p)<0.5f) p=p<0?-0.5f:0.5f; r=0.5f*LH/fabsf(p); { float X=px+r*rx,Y=py+r*ry; c=skin(p<0?-1:0,(int)floorf(X),(int)floorf(Y),fr(X),fr(Y),r,0); } }
-            f=1/(1+r*r*fogk); if(c&GLOW) f=f*0.5f+0.5f; else f*=0.10f+torch*cone[y*LW+x]*(1/160.0f); lo[y*LW+x]=lit(c&0xffffff,f); } } }
+            f=1/(1+r*r*fogk); if(c&GLOW) f=f*0.5f+0.5f; else if(torch>=0) f*=0.10f+torch*cone[y*LW+x]*(1/160.0f); lo[y*LW+x]=lit(c&0xffffff,f); } } }
 /* a picture standing at X,Y; feet: how high above the floor; size in cells */
 static void sprite(const uint32_t *t,int tw,int th,float X,float Y,float feet,float size,float bob,float fogk){ float dx=X-px,dy=Y-py,fx=cosf(pa),fy=sinf(pa),d=dx*fx+dy*fy,s=-dx*fy+dy*fx,hor=LH*0.5f+bob,h,w,x0,y0; int x,y,X0,X1,Y0,Y1; if(d<0.25f) return;
     h=LH/d*size; w=h*tw/th; x0=LW*0.5f*(1+s/d/(0.62f*LW/LH))-w/2; y0=hor+LH/d*(0.5f-feet)-h; X0=ci((int)x0,0,LW); X1=ci((int)(x0+w),0,LW); Y0=ci((int)y0,0,LH); Y1=ci((int)(y0+h),0,LH);
-    for(x=X0;x<X1;x++){ int tx=ci((int)((x-x0)/w*tw),0,tw-1); if(zc[x]<d) continue; for(y=Y0;y<Y1;y++){ uint32_t c=t[ci((int)((y-y0)/h*th),0,th-1)*tw+tx]; float f; if(!(c>>24)) continue; f=1/(1+d*d*fogk); if(c&GLOW) f=1; else f*=0.10f+torch*cone[y*LW+x]*(1/160.0f); lo[y*LW+x]=lit(c&0xffffff,f); } } }
+    for(x=X0;x<X1;x++){ int tx=ci((int)((x-x0)/w*tw),0,tw-1); if(zc[x]<d) continue; for(y=Y0;y<Y1;y++){ uint32_t c=t[ci((int)((y-y0)/h*th),0,th-1)*tw+tx]; float f; if(!(c>>24)) continue; f=1/(1+d*d*fogk); if(c&GLOW) f=1; else if(torch>=0) f*=0.10f+torch*cone[y*LW+x]*(1/160.0f); lo[y*LW+x]=lit(c&0xffffff,f); } } }
 
 /* ---- the band: robot mascots, drawn from blobs at any size ---- */
 static uint32_t *bp; static int bw,bh; static float bs,box_,boy;
@@ -165,3 +165,85 @@ void drop_draw(Cv *c,float dt){ float b=beats(dt,64),cx,cy,z,k,f,cr,sr,q; int l=
     for(i=0;i<46;i++){ float X=hf(i,7,1)*9-4.5f-cx,Y=hf(i,8,1)*9-4.5f-cy,Z=fr(hf(i,9,1)-z/30)*30,a,e; int m; if(Z<0.6f) continue; a=(X*cr+Y*sr)*f/Z+LW*0.5f; e=(-X*sr+Y*cr)*f/Z+LH*0.5f; m=1+(Z<6); if(a>=0&&e>=0&&a<LW-2&&e<LH-2) box((int)a,(int)e,(int)a+m,(int)e+m,mix(s->fog,0xFFFFFF,cf(1-Z/30,0,0.8f))); }
     if(b<4){ text(LW/2,LH/2-16,2,0xFFFFFF,l?"LEVEL 2":"LEVEL 1",1); text(LW/2,LH/2,4,0xFFE060,s->name,1); }
     wsprintfA(t,"%d BLOCKS TO GO",ci(GAP*DECKS-(int)z,0,999)); text(LW/2,LH-7,1,0xE8E8E8,t,1); hearts(LH-17); show(c); }
+
+/* ---- the worst guest list in history ---- 
+ * A satire: heads of state and tyrants as pixel puppets who can't dance, each with a joke at their
+ * own expense. No insignia, no salutes, no flags; keep it that way. */
+enum { TRUMP,PUTIN,XI,BIBI,ADOLF,CEAU,STALIN,KIM,MAO,DUCE,GADDAFI,NAPOLEON,LENIN,SADDAM,NP };
+typedef struct { const char *name,*joke; uint32_t skin,hair,suit,tie; float wide; int collar; } Guest;
+static const Guest who[NP]={
+    {"TRUMP","BEST DANCER. EVERYBODY SAYS SO",0xEE9A58,0xF2CE62,0x1C2A54,0xD81C24,1.06f,0},{"PUTIN","SAID HE'D ONLY STAY 3 DAYS",0xEBC6A6,0xA8844E,0x20222C,0x7A1830,0.95f,0},
+    {"XI JINPING","DO NOT MENTION THE BEAR",0xE8BC8C,0x34323E,0x1E2C4A,0x3868C0,1.14f,0},{"NETANYAHU","REFUSES TO LEAVE THE FLOOR",0xE2B48E,0xD0D2D6,0x26303E,0x3E78D8,1.04f,0},
+    {"HITLER","WORST GUEST IN HISTORY",0xE6C2A4,0x1C1612,0x6E5638,0x18181A,0.94f,0},{"CEAUSESCU","TURNED THE HEATING OFF",0xE0B490,0x9A9898,0x343030,0x8C2430,1.0f,0},
+    {"STALIN","DELETED YOU FROM THE PHOTO",0xDAAE88,0x2A2220,0x6A7058,0,1.0f,1},{"KIM JONG UN","WON WITH 100% OF THE VOTES",0xEEC49A,0x32323E,0x34343E,0,1.22f,1},
+    {"MAO","A GREAT LEAP SIDEWAYS",0xE6B886,0x36323A,0x74806E,0,1.12f,1},{"MUSSOLINI","THE BASS RUNS ON TIME",0xDCAA80,0x4A3C34,0x5A5C60,0x1E1E22,1.08f,0},
+    {"GADDAFI","BROUGHT HIS OWN TENT",0xB47C50,0x1A1412,0xA06A2C,0,1.0f,2},{"NAPOLEON","NOT EVEN THAT SHORT",0xF0CCAE,0x3A2A20,0x20346E,0xF0ECE0,0.98f,3},
+    {"LENIN","HASN'T MOVED SINCE 1924",0xE6BA94,0x8A5A34,0x34323A,0x4A5470,0.96f,0},{"SADDAM","FOUND UNDER THE DJ BOOTH",0xC48E60,0x302824,0x4E5638,0,1.02f,1} };
+static uint32_t puppet[NP][96*128],djp[96*128]; static uint8_t drawn[NP]; static int order[NP]; static float hw_;
+static float headw(float y,float grow){ float q=y/(11+grow); q=1-q*q; return q>0?(9.5f*hw_+grow)*sqrtf(q):0; }
+static uint32_t strand(uint32_t c,float a,int k){ return lit(c,0.78f+0.22f*hf((int)(a*3),k,5))|SOLID; }
+static void hair(float y0,float y1,float grow,uint32_t c){ float y; for(y=y0;y<y1;y+=0.55f){ float w=headw(y,grow); slab(-w,y,w,y+0.6f,strand(c,y,1)); } }
+static void sides(float y0,float y1,float in,uint32_t c){ float y; for(y=y0;y<y1;y+=0.55f){ float w=headw(y,0.9f); slab(-w,y,-w+in,y+0.6f,strand(c,y,2)); slab(w-in,y,w,y+0.6f,strand(c,y,3)); } }
+static void arm(int s,float a,uint32_t c,uint32_t skin,uint32_t stick){ float ex=16+fabsf(a),ey=27-7*a,hx_=15.5f+2*a,hy_=34-16*(a+1); int i; for(i=0;i<=4;i++){ float k=i/4.0f; blob(s*(10.5f+(ex-10.5f)*k),19+(ey-19)*k,2.7f,2.7f,c,0); } for(i=1;i<=4;i++){ float k=i/4.0f; blob(s*(ex+(hx_-ex)*k),ey+(hy_-ey)*k,2.4f,2.4f,c,0); } if(stick) slab(s*hx_-0.7f,hy_-8,s*hx_+0.7f,hy_-1,stick|GLOW); blob(s*hx_,hy_,2.3f,2.3f,skin,0); }
+static void person(int k,float jaw,float aL,float aR,float nod,float step){ const Guest *g=&who[k]; uint32_t skin=g->skin,dark=0x141218|SOLID,h=g->hair,shade=lit(skin,0.84f),white=0xF0EEE6|SOLID; int s,i; float w,y; hw_=g->wide; w=hw_;
+    for(s=-1;s<=1;s+=2){ float up=cf(s*step,0,1); blob(s*4.6f,37-up*2,3.4f,6.5f,k==NAPOLEON?0xE8E4D8:lit(g->suit,0.8f),0); blob(s*5.6f,44.5f-up*4,4.2f,2,0x1A1614,0); }
+    blob(0,27,10.5f*(0.6f+0.4f*w),10.5f,g->suit,0); blob(0,19,11.5f,4.6f,g->suit,0);
+    if(g->collar==0){ for(i=0;i<9;i++) slab(-(9-i)*0.55f,14+i*1.1f,(9-i)*0.55f,15.2f+i*1.1f,white); { float len=k==TRUMP?35:26; for(y=15;y<len;y+=0.8f) slab(-0.8f-(y-15)*0.07f,y,0.8f+(y-15)*0.07f,y+0.9f,lit(g->tie,((int)y&3)?1:0.85f)|SOLID); } }
+    else if(g->collar==1){ slab(-4.5f,12.5f,4.5f,15.5f,lit(g->suit,1.0f)|SOLID); slab(-0.4f,12.5f,0.4f,36,lit(g->suit,0.6f)|SOLID); for(i=0;i<4;i++) blob(1.4f,18+i*4.6f,0.7f,0.7f,0xC8B070|SOLID,1); for(s=-1;s<=1;s+=2) slab(s*5.5f-2.2f,21,s*5.5f+2.2f,22,lit(g->suit,0.65f)|SOLID); }
+    else if(g->collar==2){ for(y=14;y<37;y+=1.6f) slab(-9+(y-14)*0.45f,y,-4+(y-14)*0.55f,y+1.0f,0xE8C468|SOLID); blob(0,38,9,5,g->suit,0); }
+    else { for(i=0;i<20;i++) slab(-3.8f,14+i,3.8f,15.1f+i,white); for(i=0;i<4;i++) for(s=-1;s<=1;s+=2) blob(s*5.2f,18+i*4,0.8f,0.8f,0xE8C040|SOLID,1); for(s=-1;s<=1;s+=2) blob(s*10.5f,16,3.6f,1.8f,0xE8C040,0); }
+    { static const uint32_t st[4]={0x40FF70,0xFF40C0,0x40D0FF,0xFFE040}; arm(-1,aL,g->suit,skin,k==ADOLF?0:st[k&3]); arm(1,aR,g->suit,skin,k==ADOLF?0:st[(k+1)&3]); }
+    boy+=nod*bs; blob(0,12,4,4,shade,0); if(k==CEAU) slab(-6,12.5f,6,15.5f,0x7A2A34|SOLID);
+    if(k==GADDAFI){ blob(0,-3,13,12.5f,h,0); blob(-9,5,4.5f,6,h,0); blob(9,5,4.5f,6,h,0); }
+    if(k==KIM) for(y=-17;y<-3;y+=0.55f){ float q=9.4f+(-3-y)*0.16f; slab(-q,y,q,y+0.6f,strand(h,y,4)); }
+    for(s=-1;s<=1;s+=2) blob(s*9.7f*w,0.5f,1.8f,2.8f,shade,0);
+    blob(0,0,9.5f*w,11,skin,0); if(k==KIM||k==XI||k==MAO||k==BIBI||k==TRUMP) blob(0,5.5f,8.6f*w,6,skin,0); if(k==DUCE) blob(0,7.5f,8.4f,5.2f,skin,0);
+    for(s=-1;s<=1;s+=2){ float ex=3.9f*w; if(k==TRUMP) blob(s*ex,-1.4f,3,2.2f,0xF8CFA4|SOLID,1); if(k==GADDAFI){ blob(s*3.9f,-1.3f,3.5f,2.7f,0x100C10|SOLID,1); slab(s*3.9f-2,-2.6f,s*3.9f-0.6f,-1.8f,0x6A6078|SOLID); continue; }
+        blob(s*ex,-1.4f,2.1f,k==XI||k==KIM||k==MAO||k==TRUMP?1.1f:1.6f,white,1); blob(s*ex,-1.3f,0.95f,1.0f,k==PUTIN?0x4870A0|SOLID:dark,1); slab(s*ex-2.3f,-4.7f-(k==DUCE||k==STALIN?0.4f:0),s*ex+2.3f,-3.7f,lit(k==BIBI||k==CEAU?0x787878:k==LENIN?0x6A4428:k==TRUMP?0xD8B050:h,0.9f)|SOLID); }
+    if(k==GADDAFI) slab(-1,-2,1,-1.2f,dark); blob(0,2.2f,k==STALIN||k==SADDAM||k==CEAU?2.1f:1.6f*(0.6f+0.4f*w),2.1f,shade,0);
+    { float m=k==TRUMP?1.9f:k==DUCE?3.6f:3.0f; blob(0,6.6f+jaw*0.8f,m,0.5f+jaw*2.3f,0x40141A|SOLID,1); if(jaw>0.3f) slab(-m*0.6f,6.6f-jaw*1.1f,m*0.6f,7.4f-jaw*1.1f,white); }
+    switch(k){
+        case TRUMP: for(y=-15;y<-6;y+=0.55f){ float q=(y+15)/9; slab(-10.5f-2*sinf(q*3),y,6+5.0f*q,y+0.6f,strand(h,y,6)); } blob(8.5f,-11,5,3.6f,h,0); blob(1,-13,9,3.4f,h,0); sides(-6,1,1.6f,h); break;
+        case PUTIN: hair(-12,-7.6f,0.7f,h); sides(-8,1,2.0f,h); break;
+        case XI: hair(-13,-6.6f,1.5f,h); sides(-7,0,1.7f,h); blob(3,-11.5f,7,2.6f,h,0); break;
+        case BIBI: hair(-12.8f,-7.4f,1.3f,h); sides(-8,1.5f,1.9f,h); blob(4.5f,-10.6f,6,2.6f,h,0); break;
+        case ADOLF: hair(-12.2f,-6.4f,1,h); sides(-7,0,1.4f,h); for(i=0;i<9;i++) slab(-1-i*0.95f,-8+i*0.62f,2.5f-i*0.75f,-7.2f+i*0.62f,strand(h,(float)i,7)); slab(-1.4f,4.2f,1.4f,5.9f,dark);
+            for(y=-23;y<-10;y+=0.55f){ float q=(y+23)*0.42f; slab(-q,y,q,y+0.6f,(((int)((y+23)*0.5f)&1)?0xFF58B0:0xFFE048)|SOLID); } blob(0,-23.0f,1.8f,1.5f,0x50E0FF|SOLID,1); break;
+        case CEAU: sides(-6,2,2.2f,h); blob(0,-10.5f,11,4.6f,0x3A3634,0); blob(0,-14,9,4,0x4A4442,0); for(i=0;i<16;i++) blob(-9+i*1.2f,-10+3*sinf(i*2.3f),0.9f,0.9f,0x6A6260|SOLID,1); break;
+        case STALIN: hair(-14.5f,-6.8f,1.6f,h); sides(-7,0,1.7f,h); blob(-2.6f,4.9f,3.4f,1.5f,h,0); blob(2.6f,4.9f,3.4f,1.5f,h,0); break;
+        case KIM: for(y=-9.5f;y<-6.5f;y+=0.55f){ float q=headw(y,0.4f); slab(-q,y,q,y+0.6f,strand(h,y,8)); } break;
+        case MAO: sides(-10,2,3.0f,h); hair(-12,-10.4f,0.8f,h); blob(1.6f,10,0.8f,0.8f,0x5A3020|SOLID,1); break;
+        case DUCE: slab(-3,10.4f,3,11,shade|SOLID); break;
+        case GADDAFI: blob(0,-11.5f,9.5f,3.6f,0x7A4A1C,0); slab(-9,-10,9,-9,0xE8C468|SOLID); for(i=-3;i<=3;i++) blob(i*1.1f,10.6f,0.9f,1.2f,h|SOLID,1); break;
+        case NAPOLEON: sides(-7,2,1.8f,h); for(y=-19;y<-7;y+=0.55f){ float q=16.5f*sqrtf(cf((y+19.5f)/12.5f,0,1)); slab(-q,y,q,y+0.6f,strand(0x3A3850,y,9)); } slab(-16,-8,16,-7,0xD8B040|SOLID); blob(4,-12,2.4f,2.4f,0xD02838|SOLID,1); blob(4,-12,1.6f,1.6f,white,1); blob(4,-12,0.8f,0.8f,0x3058C0|SOLID,1); break;
+        case LENIN: sides(-5,1.5f,1.6f,h); for(i=0;i<8;i++) slab(-3.4f+i*0.3f,8.6f+i*0.7f,3.4f-i*0.3f,9.4f+i*0.7f,strand(h,(float)i,3)); slab(-3,4.4f,3,5.4f,h|SOLID); break;
+        case SADDAM: hair(-12,-7,1,h); sides(-7,1,1.6f,h); slab(-3.8f,4.2f,3.8f,5.8f,dark); blob(1.5f,-12,11,3.4f,0x3A3A46,0); blob(-7,-10,4.5f,3,0x3A3A46,0); break; } }
+/* everybody has their own way of getting it wrong */
+static const uint32_t *dancer(int k,float b){ if(!drawn[k]){ float p=b+(k%3)*0.0f,f=fr(p),kick=expf(-5*f),l,r; int n=(int)floorf(p),e=n&1; drawn[k]=1; memset(puppet[k],0,sizeof puppet[k]); cast_(puppet[k],96,128,1.72f,48,42);
+        switch(k==ADOLF?9:k%5){ case 0: l=e?0.9f:-0.5f; r=e?-0.5f:0.9f; break; case 1: l=r=-0.7f+1.5f*(1-f)*(1-f); break; case 2: l=0.55f+0.35f*sinf(p*PI); r=0.55f-0.35f*sinf(p*PI); break; case 3: l=(n&3)<2?0.95f:-0.8f; r=(n&3)<2?-0.8f:0.95f; break; case 4: l=-0.2f+0.4f*sinf(p*2*PI); r=-l-0.4f; break; default: l=r=-0.72f+0.22f*fabsf(sinf(p*2*PI)); }   /* 9: both elbows, like a chicken */
+        person(k,cf(0.15f+0.75f*M.bass*kick,0,1),l,r,1.8f*kick,e?1-f:-(1-f)); } return puppet[k]; }
+static uint32_t club_skin(int kind,int cx,int cy,float u,float v,float d,int side){ float kick=expf(-4*fr((float)M.beat)); int bt=(int)floor(M.beat); (void)d;
+    if(kind==0){ int a=cx*2+(int)(u*2),b=cy*2+(int)(v*2); float e=fr(u*2),g=fr(v*2),h=hf(a,b,bt); if(e<0.07f||g<0.07f) return 0x101018; if(h<0.5f) return hue(hf(a,b,3)+bt*0.07f,0.16f); return hue(h*2.2f+bt*0.13f,0.28f+0.5f*kick)|GLOW; }
+    if(kind==-1){ float e=fr(u*2)-0.5f,g=fr(v*2)-0.5f; if(e*e+g*g<0.02f) return hue(hf((int)(u*2)+cx*2,(int)(v*2)+cy*2,bt/2),0.4f+0.6f*kick)|GLOW; return ((int)(u*8)==0||(int)(v*8)==0)?0x1A1624:0x0A0810; }
+    if(kind==2){ int n=ci((int)(u*16),0,15),r=(int)((1-v)*14); float e=fr(u*16),g=fr((1-v)*14); if(e<0.18f||g<0.2f||r<1||r>12) return 0x08080C; return r<=1+M.band[n]*11?(r>10?0xFF3020:r>7?0xFFC020:0x30E050)|GLOW:0x142018; }         /* equaliser */
+    if(kind==3){ int i; for(i=0;i<2;i++){ float a=(u-0.5f)*(i?1:1.35f),b=(v-(i?0.68f:0.24f))*(i?1:1.35f),r=sqrtf(a*a+b*b)/0.27f; if(r<1){ if(r>0.92f) return 0x909098; if(r<0.30f+0.14f*M.bass*kick) return 0x707078; return (int)(r*9+4*kick*M.bass)&1?0x26262C:0x34343C; } } if(u<0.05f||u>0.95f||v<0.03f||v>0.97f) return hue(cx*0.13f+(float)M.beat/8,0.8f)|GLOW; return 0x18161C; }   /* loudspeakers */
+    { float a=fabsf(v-0.16f),b=fabsf(v-0.80f); int n; if(a<0.025f||b<0.025f) return hue(cx*0.11f+cy*0.07f+(b<0.025f)*0.5f+(float)M.beat/16,0.75f+0.25f*kick)|GLOW; n=(((int)(v*16)+(int)(u*8+((int)(v*16)&1)*0.5f))&1)*10; return side?RGBX(44+n,26+n,72+n):RGBX(56+n,32+n,88+n); } }
+void guests_init(Cv *c){ int x,y,i,k,t; start(); begin(c,320); for(y=0;y<GZ;y++) for(x=0;x<GZ;x++){ int a=x-9,b=y-9; k=(x*3+y*5)%7; gm[y][x]=a*a+b*b<44?0:k<3?2:k<5?3:1; }
+    for(i=0;i<NP;i++) order[i]=i; for(i=5;i>0;i--){ k=irnd(i+1); t=order[i];order[i]=order[k];order[k]=t; } for(i=NP-1;i>6;i--){ k=6+irnd(i-5); t=order[i];order[i]=order[k];order[k]=t; } }
+static void beam(float x0,float y0,float x1,float y1,uint32_t c){ int i,n=LW; for(i=0;i<n;i++){ float k=(float)i/n; int x=(int)(x0+(x1-x0)*k),y=(int)(y0+(y1-y0)*k); if(x>=0&&y>=0&&x<LW-1&&y<LH){ lo[y*LW+x]=add(lo[y*LW+x],c); lo[y*LW+x+1]=add(lo[y*LW+x+1],sc(c,120)); } } }
+void guests_draw(Cv *c,float dt){ enum { EACH=6,SHOTS=4+NP*EACH,ALL=SHOTS+8 }; float b=beats(dt,ALL),kick=expf(-5*fr(b)),bob,sl=2*PI/NP; int i,j,n=0,wide_=b<4||b>=SHOTS,now=0; static struct { float x,y,d,size,hop; int k; } q[64]; begin(c,320); memset(drawn,0,sizeof drawn); torch=-1;
+    if(wide_){ float u=b<4?b/4:(b-SHOTS)/8,a=b<4?0.5f+u*0.5f:3.4f+u*1.1f,R=5.9f-0.5f*u; px=9.5f+cosf(a)*R; py=9.5f+sinf(a)*R; pa=a+PI; }          /* the whole floor, from the edge */
+    else { float s=(b-4)/EACH,r,a; now=ci((int)s,0,NP-1); a=(now-1+smooth(fr(s)*EACH/1.1f))*sl; if(now==0) a=0; r=1.98f+0.27f*smooth((fr(s)*EACH-1)/3)+0.04f*kick; a+=0.05f*sinf(b*PI/2); px=9.5f+cosf(a)*r; py=9.5f+sinf(a)*r; pa=a; }   /* from face to face */
+    bob=sinf(b*PI)*LH*0.012f; world(club_skin,bob,0.02f);
+    for(i=0;i<NP*2+23;i++){ int ring=i<NP?0:i<NP*2?1:2,m=i<NP?i:i<NP*2?i-NP:i-NP*2; float a=ring==0?m*sl:ring==1?(m+0.5f)*sl:m*2*PI/22,r=ring==0?3.3f:ring==1?4.5f:5.6f,f=fr(b+(i%4==3)*0.5f),e,x,y; int k=order[ring==0?m:(m*5+ring*3+2)%NP];
+        if(ring&&k==ADOLF) continue;   /* one is too many already */
+        if(i==NP*2+22){ r=0; k=-1; } x=9.5f+cosf(a)*r+0.10f*sinf(b*PI/2+i); y=9.5f+sinf(a)*r+0.10f*cosf(b*PI/2+i); e=(x-px)*cosf(pa)+(y-py)*sinf(pa); if(e<(wide_?0.9f:0.4f)) continue;
+        for(j=n++;j>0&&q[j-1].d<e;j--) q[j]=q[j-1]; q[j].x=x; q[j].y=y; q[j].d=e; q[j].k=k; q[j].hop=0.16f*f*(1-f)*(b>=SHOTS?2:1); q[j].size=0.90f; }   /* far ones first */
+    for(j=0;j<n;j++) if(q[j].k>=0) sprite(dancer(q[j].k,b),96,128,q[j].x,q[j].y,q[j].hop,q[j].size,bob,0.02f);
+        else { memset(djp,0,sizeof djp); cast_(djp,96,128,1.72f,48,42); beast(0,0.3f+0.6f*M.bass*kick,((int)b&1)?0.8f:-0.2f,((int)b&1)?-0.2f:0.8f,1,1); slab(-26,28,26,47,0x20202A|SOLID); slab(-26,28,26,29.5f,hue(b/8,1)|GLOW); blob(-14,36,6,6,0x505058|SOLID,1); blob(14,36,6,6,0x505058|SOLID,1); blob(-14,36,1.5f,1.5f,0xFF4040|GLOW,1); blob(14,36,1.5f,1.5f,0x40FFFF|GLOW,1); sprite(djp,96,128,q[j].x,q[j].y,0.10f,0.86f,bob,0.02f); }   /* the DJ came over from the night shift */
+    for(i=0;i<6;i++) beam(LW*(i&1?0.98f:0.02f),0,LW*(0.5f+0.75f*sinf(b*0.5f+i*1.9f)),LH*(0.75f+0.25f*cosf(b*0.35f+i)),hue(i*0.17f+b/12,0.10f+0.26f*kick));
+    if(b>=SHOTS) for(i=0;i<130;i++){ float t=b-SHOTS,Y=fr(hf(i,2,1)+t*(0.10f+0.12f*hf(i,3,1)))*LH; int X=(int)(hf(i,1,1)*LW+6*sinf(t*2+i)); box(X,(int)Y,X+2+(i&1),(int)Y+2,hue(hf(i,4,1),1)); }
+    if(b<4){ text(LW/2,LH/2-30,5,0xFFFFFF,"THE WORST",1); text(LW/2,LH/2+2,5,0xFFE040,"GUEST LIST EVER",1); }
+    else if(b>=SHOTS){ text(LW/2,LH-52,3,0xFFFFFF,((int)(b/4)&1)?"WHO INVITED THEM?":"NOBODY CHECKED THE LIST",1); }
+    else { const Guest *g=&who[order[now]]; float in=fr((b-4)/EACH)*EACH; if(in>0.5f){ text(LW/2,LH-40+(int)(3*kick),4,hue(now*0.13f+0.05f,1)|0x505050,g->name,1); if(in>1) text(LW/2,LH-16,2,0xFFFFFF,g->joke,1); } }
+    show(c); }
